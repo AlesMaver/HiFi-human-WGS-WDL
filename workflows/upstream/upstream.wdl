@@ -195,6 +195,14 @@ workflow upstream {
     then "~{sample_id}: Reported sex ~{sex} does not match inferred sex ~{mosdepth.inferred_sex}."
     else ""
 
+  # Karyotype for TRGT and Sawfish: the reported sex when it is plainly MALE or FEMALE, else the
+  # sex inferred from chrY depth. The chrY-depth call alone made ~20% of hg19 females XY (chrX haploid).
+  String reported_sex = select_first([sex, ""])
+  String effective_sex =
+    if (reported_sex == "MALE" || reported_sex == "FEMALE")
+    then reported_sex
+    else mosdepth.inferred_sex
+
   call DeepVariant.deepvariant {
     input:
       sample_id                  = sample_id,
@@ -212,7 +220,7 @@ workflow upstream {
     call Sawfish.sawfish_discover {
       input:
         sample_id               = sample_id,
-        sex                     = mosdepth.inferred_sex,
+        sex                     = effective_sex,
         aligned_bam             = aligned_bam_data,
         aligned_bam_index       = aligned_bam_index,
         ref_fasta               = ref_map["fasta"],                       # !FileCoercion
@@ -289,7 +297,7 @@ workflow upstream {
   call Trgt.trgt {
     input:
       sample_id          = sample_id,
-      sex                = mosdepth.inferred_sex,
+      sex                = effective_sex,
       aligned_bam        = select_first([merge_hifi_fail_bams.merged_bam, aligned_bam_data]),
       aligned_bam_index  = select_first([merge_hifi_fail_bams.merged_bam_index, aligned_bam_index]),
       ref_fasta          = ref_map["fasta"],                  # !FileCoercion
